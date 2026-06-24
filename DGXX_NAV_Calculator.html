@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DGXX — Interactive NAV / Dilution Stress-Tester</title>
+<style>
+:root{--navy:#0B1220;--blue:#1F6FB2;--green:#16A36A;--red:#C0392B;--amber:#B9770E;--gold:#F5B301;--grey:#5A6472;--ink:#1A2230;--rule:#D6DBE3;--lblu:#E8F0F8;--lgrn:#E7F6EE}
+*{box-sizing:border-box}
+body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);margin:0;padding:24px;background:#f6f8fb;line-height:1.5}
+.wrap{max-width:880px;margin:auto;background:#fff;border:1px solid var(--rule);border-radius:10px;padding:26px 30px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--grey);font-size:13.5px;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+@media(max-width:680px){.grid{grid-template-columns:1fr}}
+.ctrl{margin-bottom:18px}
+.ctrl label{display:block;font-weight:700;font-size:13.5px;margin-bottom:6px}
+.ctrl .val{color:var(--blue);font-weight:800}
+input[type=range]{width:100%;accent-color:var(--blue);height:6px}
+.rangelbl{display:flex;justify-content:space-between;font-size:11px;color:var(--grey);margin-top:2px}
+.out{background:var(--navy);color:#fff;border-radius:10px;padding:22px;text-align:center;margin-bottom:14px}
+.out .big{font-size:42px;font-weight:800;line-height:1.1}
+.out .cap{font-size:12.5px;opacity:.8;margin-top:4px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{background:var(--lblu);border-radius:8px;padding:12px;text-align:center}
+.metric .m{font-size:20px;font-weight:800}
+.metric .l{font-size:11px;color:var(--grey)}
+.barwrap{margin-top:16px}
+.bar{height:26px;border-radius:5px;background:linear-gradient(90deg,var(--blue),var(--green));transition:width .25s}
+.note{font-size:11.5px;color:var(--grey);font-style:italic;margin-top:18px;border-top:1px solid var(--rule);padding-top:12px}
+.tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:700;color:#fff;margin-left:8px}
+</style></head>
+<body><div class="wrap">
+<h1>DGXX — Interactive NAV / Dilution Stress-Tester</h1>
+<div class="sub" style="margin-bottom:6px;font-weight:600;color:var(--blue)">by @AkivaLorenz</div>
+<div class="sub">Adjust the three forces that drive per-share value — megawatts leased, value captured per MW, and share dilution — and watch implied NAV/share update live. <b>All figures modeled, not guidance.</b></div>
+<div class="grid">
+<div>
+  <div class="ctrl" style="background:#f4f7fb;border:1px solid var(--rule);border-radius:8px;padding:10px 12px">
+    <label>Current share price (edit to keep this tool up to date)</label>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="font-weight:800;color:var(--blue);font-size:18px">$</span>
+      <input type="number" id="cur" value="6.75" min="0" max="100" step="0.01" style="width:110px;font-size:16px;font-weight:700;padding:6px 8px;border:1px solid var(--rule);border-radius:6px;color:var(--ink)">
+      <span style="font-size:11px;color:var(--grey)">last known close: $6.75 (Jun 18, 2026) — overwrite with the live price</span>
+    </div>
+  </div>
+  <div class="ctrl">
+    <label>MW leased / energized <span class="val" id="mwv">200</span> MW</label>
+    <input type="range" id="mw" min="40" max="409" value="200" step="1">
+    <div class="rangelbl"><span>40 (Cerebras only)</span><span>409 (full secured)</span></div>
+  </div>
+  <div class="ctrl">
+    <label>Total secured footprint <span class="val" id="secv">409</span> MW</label>
+    <input type="range" id="sec" min="280" max="409" value="409" step="1">
+    <div class="rangelbl"><span>280 (NY-stranded case)</span><span>409 (full secured)</span></div>
+    <div style="font-size:11px;color:var(--grey);margin-top:3px">The pool of owned power. Unleased = secured − leased; a NY-stranded worst case caps this near 280–350.</div>
+  </div>
+  <div class="ctrl">
+    <label>Net value per <b>leased</b> MW <span class="val" id="pmwv">$10.0</span>M</label>
+    <input type="range" id="pmw" min="6" max="14" value="10" step="0.5">
+    <div class="rangelbl"><span>$6M (bear)</span><span>$14M (bull)</span></div>
+    <div style="font-size:11px;color:var(--grey);margin-top:3px">Capitalized lease economics once a MW is contracted (net of buildout capex). This blends the two models per the company’s ~70/30 target: colocation (~$2.75M/MW/yr gross) and the higher-revenue NeoCloudz GPU rental (~$7.8M/MW/yr gross). A higher NeoCloudz mix pushes this toward the top of the range; colocation-heavy pushes it lower.</div>
+  </div>
+  <div class="ctrl">
+    <label>Value per <b>unleased</b> secured MW <span class="val" id="upmwv">$1.5</span>M</label>
+    <input type="range" id="upmw" min="0" max="4" value="1.5" step="0.1">
+    <div class="rangelbl"><span>$0 (no floor credit)</span><span>$4M (peer-implied)</span></div>
+    <div style="font-size:11px;color:var(--grey);margin-top:3px">Floor value of owned-but-unleased power. Anchored to the report’s finding: the market currently values DGXX’s <i>blended</i> secured MW at <b>~$1.5M/MW</b> (mostly uncontracted), vs. ~$7–27M/MW for peers’ contracted MW. So ~$1.5M is the observed floor; higher values approach peer-implied levels as MW de-risk.</div>
+  </div>
+  <div class="ctrl">
+    <label>Shares outstanding <span class="val" id="shv">90.4</span>M</label>
+    <input type="range" id="sh" min="90.4" max="180" value="90.4" step="0.1">
+    <div class="rangelbl"><span>90.4M (today)</span><span>180M (heavy dilution)</span></div>
+  </div>
+  <div class="ctrl">
+    <label>ATM raised (drives dilution) <span class="val" id="atmv">$0</span>M</label>
+    <input type="range" id="atm" min="0" max="525" value="0" step="5">
+    <div class="rangelbl"><span>$0</span><span>$525M (3x the $175M ATM)</span></div>
+    <div style="font-size:11px;color:var(--grey);margin-top:3px">Assumes issuance at the price below; updates share count.</div>
+  </div>
+  <div class="ctrl">
+    <label>Assumed issue price <span class="val" id="ipv">$6.00</span></label>
+    <input type="range" id="ip" min="3" max="12" value="6" step="0.25">
+    <div class="rangelbl"><span>$3</span><span>$12</span></div>
+  </div>
+</div>
+<div>
+  <div class="out">
+    <div class="big" id="navps">$22.12</div>
+    <div class="cap">implied asset NAV / share <span class="tag" id="vstag">—</span></div>
+  </div>
+  <div class="metrics">
+    <div class="metric"><div class="m" id="totnav">$2.0B</div><div class="l">total asset NAV</div></div>
+    <div class="metric"><div class="m" id="effsh">90.4M</div><div class="l">effective shares</div></div>
+    <div class="metric"><div class="m" id="updown">+228%</div><div class="l" id="udlbl">vs. $6.75 today</div></div>
+    <div class="metric"><div class="m" id="dilpct">0%</div><div class="l">dilution from ATM</div></div>
+    <div class="metric" style="grid-column:1/3"><div class="m" id="navsplit" style="font-size:16px">$2.0B + $0M</div><div class="l" id="navsplitlbl">leased + unleased floor (100% leased)</div></div>
+  </div>
+  <div class="barwrap">
+    <div style="font-size:12px;font-weight:700;margin-bottom:5px">NAV/share vs. current price (<span id="barlbl">$6.75</span>)</div>
+    <div style="background:#eef1f6;border-radius:5px;overflow:hidden"><div class="bar" id="bar" style="width:60%"></div></div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--grey);margin-top:3px"><span>$0</span><span id="barmax">$45</span></div>
+  </div>
+</div>
+</div>
+<div class="note">
+<b>Method (two-tier NAV):</b> NAV/share = [ (MW leased × leased $/MW) + (secured − leased MW) × unleased $/MW ] ÷ effective shares. Effective shares = base shares + (ATM raised ÷ issue price). This values a megawatt one of two ways and never double-counts: leased MW get full capitalized-lease economics (blending colocation ~$2.75M/MW/yr and NeoCloudz ~$7.8M/MW/yr gross per the ~70/30 target mix); the remaining owned-but-unleased MW get only a conservative <b>floor</b> value. The unleased floor is anchored to the report's finding that the market currently prices DGXX's blended secured MW at ~$1.5M/MW, vs. ~$7–27M/MW for peers' contracted MW. It isolates asset value; it does not add the ~$150M cash separately or model debt-funded buildout, so treat it as a directional sensitivity tool, not a price target. A "NY-stranded" worst case is modeled by lowering the secured-footprint slider toward ~280 MW.<br><br><b>Disclosures.</b> This tool is for <b>educational and informational purposes only</b>. It does <b>not</b> constitute financial, investment, legal, or tax advice, a recommendation, an offer or solicitation to buy or sell any security, or a price target. All figures are <b>modeled estimates and assumptions</b>, not company guidance, and may be wrong or become outdated. Investing in micro-cap equities carries a high risk of loss. Do your own research and consult a licensed financial advisor before making any investment decision. © @AkivaLorenz. <b>Disclosure of interest:</b> the author is a shareholder of DGXX and therefore has a financial interest in the security discussed.
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+function fmtB(v){return v>=1000?'$'+(v/1000).toFixed(2)+'B':'$'+v.toFixed(0)+'M';}
+function calc(){
+  let mw=+$('mw').value, pmw=+$('pmw').value, atm=+$('atm').value, ip=+$('ip').value;
+  let sec=+$('sec').value, upmw=+$('upmw').value;
+  let baseSh=+$('sh').value;
+  let cur=+$('cur').value; if(!cur||cur<=0) cur=6.75;  // live, user-editable current price
+  // constraint: leased MW cannot exceed secured footprint
+  if(mw>sec){ mw=sec; $('mw').value=sec; }
+  const unleased=Math.max(0, sec-mw);   // MW owned but not yet leased
+  const atmSh=ip>0?atm/ip:0;            // M shares from ATM
+  const effSh=baseSh+atmSh;
+  const leasedNav=mw*pmw;               // $M from leased/contracted MW
+  const floorNav=unleased*upmw;         // $M floor value of dry powder
+  const totNav=leasedNav+floorNav;      // $M total asset NAV
+  const navps=totNav/effSh;
+  const dilPct=(atmSh/baseSh)*100;
+  // labels
+  $('mwv').textContent=mw; $('secv').textContent=sec;
+  $('pmwv').textContent='$'+pmw.toFixed(1); $('upmwv').textContent='$'+upmw.toFixed(1);
+  $('shv').textContent=baseSh.toFixed(1); $('atmv').textContent='$'+atm;
+  $('ipv').textContent='$'+ip.toFixed(2);
+  $('navps').textContent='$'+navps.toFixed(2);
+  $('totnav').textContent=fmtB(totNav);
+  $('effsh').textContent=effSh.toFixed(1)+'M';
+  // NAV split metric
+  const leasedShare = totNav>0 ? leasedNav/totNav*100 : 0;
+  $('navsplit').textContent=fmtB(leasedNav)+' + '+fmtB(floorNav);
+  $('navsplitlbl').textContent='leased + unleased floor ('+leasedShare.toFixed(0)+'% leased)';
+  const ud=((navps/cur)-1)*100;
+  $('updown').textContent=(ud>=0?'+':'')+ud.toFixed(0)+'%';
+  $('updown').style.color=ud>=0?'var(--green)':'var(--red)';
+  $('udlbl').textContent='vs. $'+cur.toFixed(2)+' today';
+  $('barlbl').textContent='$'+cur.toFixed(2);
+  $('dilpct').textContent=dilPct.toFixed(0)+'%';
+  // value tag
+  let tag=$('vstag');
+  if(navps>=cur*2){tag.textContent='STRONG UPSIDE';tag.style.background='var(--green)';}
+  else if(navps>=cur){tag.textContent='ABOVE PRICE';tag.style.background='var(--blue)';}
+  else if(navps>=cur*0.6){tag.textContent='NEAR PRICE';tag.style.background='var(--amber)';}
+  else{tag.textContent='BELOW PRICE';tag.style.background='var(--red)';}
+  // bar
+  const barmax=45;
+  $('bar').style.width=Math.min(100,navps/barmax*100)+'%';
+}
+['cur','mw','sec','pmw','upmw','sh','atm','ip'].forEach(id=>$(id).addEventListener('input',calc));
+calc();
+</script>
+</body></html>
